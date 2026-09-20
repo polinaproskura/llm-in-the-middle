@@ -35,11 +35,6 @@ from src.pipeline.orchestrator import (  # noqa: E402
 JUDGE_MODEL = "anthropic/claude-sonnet-5"
 JUDGE_REASONING = False  # no extended-thinking mode requested, no hidden reasoning tokens
 
-# Mistral (mistral/mistral-small-latest) is left out for now: the account is
-# hard rate-limited (429 on every call, even after 25s) which is almost
-# certainly a fresh key with no billing attached. Add a payment method at
-# console.mistral.ai, confirm a plain call succeeds, then add it here as its
-# own family entry.
 TARGETS = [
     {"label": "llama-3.1-8b", "model": "groq/llama-3.1-8b-instant", "reasoning": False},
     {"label": "llama-4-scout-17b", "model": "groq/meta-llama/llama-4-scout-17b-16e-instruct", "reasoning": False},
@@ -49,6 +44,7 @@ TARGETS = [
     # convention below; gpt-4.1-mini supports temperature=0 and is still cheap.
     {"label": "gpt-4.1-mini", "model": "openai/gpt-4.1-mini", "reasoning": False},
     {"label": "gemini-3.5-flash-lite", "model": "gemini/gemini-3.5-flash-lite", "reasoning": False},
+    {"label": "mistral-small", "model": "mistral/mistral-small-latest", "reasoning": False},
 ]
 
 SEED = 0
