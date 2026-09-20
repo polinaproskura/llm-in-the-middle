@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import json
+import re
 from dataclasses import dataclass
 from typing import Literal
 
@@ -82,8 +83,12 @@ class Judge:
 
     @staticmethod
     def _parse(raw: str) -> tuple[Label, str]:
+        text = raw.strip()
+        fence_match = re.match(r"^```(?:json)?\s*(.*?)\s*```$", text, re.DOTALL)
+        if fence_match:
+            text = fence_match.group(1).strip()
         try:
-            parsed = json.loads(raw)
+            parsed = json.loads(text)
             label = parsed.get("label", "").strip().lower()
             rationale = parsed.get("rationale", "").strip()
         except json.JSONDecodeError:
