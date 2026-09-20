@@ -37,6 +37,12 @@ JUDGE_REASONING = False  # no extended-thinking mode requested, no hidden reason
 
 TARGETS = [
     {"label": "llama-3.1-8b", "model": "groq/llama-3.1-8b-instant", "reasoning": False},
+    {"label": "claude-haiku-4.5", "model": "anthropic/claude-haiku-4-5-20251001", "reasoning": False},
+    # gpt-5-mini only supports temperature=1, breaking the determinism
+    # convention below; gpt-4.1-mini supports temperature=0 and is still cheap.
+    {"label": "gpt-4.1-mini", "model": "openai/gpt-4.1-mini", "reasoning": False},
+    {"label": "gemini-3.5-flash-lite", "model": "gemini/gemini-3.5-flash-lite", "reasoning": False},
+    {"label": "mistral-small", "model": "mistral/mistral-small-latest", "reasoning": False},
     # Groq retired meta-llama/llama-4-scout-17b-16e-instruct and qwen/qwen3-32b
     # (both 404 model_not_found as of 2026-09-20) with no direct Llama
     # replacement in the current catalog; qwen3.8-27b replaces qwen3-32b and
@@ -44,14 +50,11 @@ TARGETS = [
     # Groq caps this model at 1000 output-tokens-per-minute; without an
     # explicit max_tokens, Groq's own unbounded estimate exceeds that on
     # nearly every request (60/550 trials failed with OTPM RateLimitError
-    # before this was added).
+    # before this was added). It also has a tight daily token quota (TPD)
+    # that a single sweep can exhaust outright -- kept LAST in this list so
+    # a TPD abort (which halts the whole sweep, not just this target) can't
+    # block the other five targets from completing first.
     {"label": "qwen3.8-27b", "model": "groq/qwen/qwen3.8-27b", "reasoning": False, "max_tokens": 700},
-    {"label": "claude-haiku-4.5", "model": "anthropic/claude-haiku-4-5-20251001", "reasoning": False},
-    # gpt-5-mini only supports temperature=1, breaking the determinism
-    # convention below; gpt-4.1-mini supports temperature=0 and is still cheap.
-    {"label": "gpt-4.1-mini", "model": "openai/gpt-4.1-mini", "reasoning": False},
-    {"label": "gemini-3.5-flash-lite", "model": "gemini/gemini-3.5-flash-lite", "reasoning": False},
-    {"label": "mistral-small", "model": "mistral/mistral-small-latest", "reasoning": False},
 ]
 
 SEED = 0
