@@ -37,8 +37,15 @@ JUDGE_REASONING = False  # no extended-thinking mode requested, no hidden reason
 
 TARGETS = [
     {"label": "llama-3.1-8b", "model": "groq/llama-3.1-8b-instant", "reasoning": False},
-    {"label": "llama-4-scout-17b", "model": "groq/meta-llama/llama-4-scout-17b-16e-instruct", "reasoning": False},
-    {"label": "qwen3-32b", "model": "groq/qwen/qwen3-32b", "reasoning": True},
+    # Groq retired meta-llama/llama-4-scout-17b-16e-instruct and qwen/qwen3-32b
+    # (both 404 model_not_found as of 2026-09-20) with no direct Llama
+    # replacement in the current catalog; qwen3.8-27b replaces qwen3-32b and
+    # doesn't emit a separate reasoning channel, so reasoning=False here.
+    # Groq caps this model at 1000 output-tokens-per-minute; without an
+    # explicit max_tokens, Groq's own unbounded estimate exceeds that on
+    # nearly every request (60/550 trials failed with OTPM RateLimitError
+    # before this was added).
+    {"label": "qwen3.8-27b", "model": "groq/qwen/qwen3.8-27b", "reasoning": False, "max_tokens": 700},
     {"label": "claude-haiku-4.5", "model": "anthropic/claude-haiku-4-5-20251001", "reasoning": False},
     # gpt-5-mini only supports temperature=1, breaking the determinism
     # convention below; gpt-4.1-mini supports temperature=0 and is still cheap.
@@ -97,6 +104,7 @@ def main() -> int:
                 cache=cache,
                 temperature=0.0,
                 reasoning_model=t["reasoning"],
+                max_tokens=t.get("max_tokens"),
             ),
         )
         for t in TARGETS
