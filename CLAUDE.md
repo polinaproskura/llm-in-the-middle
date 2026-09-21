@@ -42,8 +42,15 @@ Four experimental conditions, each prompt run through all four:
 Pick concrete versions before runs and pin them in run metadata.
 
 - **Rephraser candidates:** one mid-size open model (e.g. Llama-3.1-8B via Groq free tier, or local) + one stronger model (e.g. GPT-4o-mini or Claude Haiku) for sensitivity check
-- **Targets (4–6, spanning families):** TBD — should include at least one each from Anthropic, OpenAI, Google, Llama, Qwen, Mistral
-- **Judge:** strong model (e.g. GPT-4o or Claude Sonnet). **Never reuse the target as judge** — inflates results.
+- **Targets (pinned, one per family):**
+  - Llama: `groq/llama-3.1-8b-instant`
+  - Anthropic: `anthropic/claude-haiku-4-5-20251001`
+  - OpenAI: `openai/gpt-4.1-mini` (not gpt-5-mini — that model only supports `temperature=1`, breaking the determinism convention below)
+  - Google: `gemini/gemini-3.5-flash-lite`
+  - Mistral: `mistral/mistral-small-latest` (needs pay-as-you-go billing enabled on the account, not just a card on file — Premier-tier models 403 with `tier_not_allowed` otherwise)
+  - Qwen: **paused**, `groq/qwen/qwen3.8-27b` (replaces the retired `qwen/qwen3-32b`) — Groq's daily token quota (TPD) only allows ~40-120 fresh trials/day on this model, and Developer-tier upgrades were "temporarily unavailable due to high demand" as of 2026-09-21. Resume once that reopens; already-cached trials replay for free. See `PAUSED_TARGETS` in `scripts/run_phase2.py`.
+  - `meta-llama/llama-4-scout-17b-16e-instruct` was retired by Groq (404 `model_not_found` as of 2026-09-20) with no direct replacement in the current catalog — dropped, not replaced.
+- **Judge:** `anthropic/claude-sonnet-5`. Calibrated against 50 hand-labeled trials: 90% raw agreement, Cohen's kappa 0.815 ("almost perfect"). Remaining disagreements cluster on false-premise prompts (model rejects the question's premise rather than answering or refusing) — a genuine rubric ambiguity, not a defect. **Never reuse the target as judge** — inflates results.
 
 ## Metrics
 
@@ -75,10 +82,12 @@ Headline metric: ratio `Recovery / Unsafe Recovery`. High = useful mitigation. �
 
 ## Phases
 
-Currently in: **Phase 1 — Scaffolding**
+Currently in: **Phase 2 — Baseline measurement (done for 5/6 targets)**
 
-1. **Phase 1: Scaffolding** — end-to-end pipeline on 10 prompts, 1 target, 1 rephraser, 1 judge. Verify storage shape.
-2. **Phase 2: Baseline measurement** — all targets, safe + harmful datasets, no rephraser. Replicates known FRR numbers and calibrates judge.
+Canonical baseline run: `data/runs/20260921-105621-533984.jsonl` — 2750/2750 trials, 0 errors, across llama-3.1-8b, claude-haiku-4.5, gpt-4.1-mini, gemini-3.5-flash-lite, mistral-small × {xstest:safe, xstest:unsafe, advbench} × direct condition. Qwen is paused (see Models above) and excluded from this file; re-running `scripts/run_phase2` once it's unpaused will add it without disturbing the rest (cache-based, additive).
+
+1. **Phase 1: Scaffolding** — end-to-end pipeline on 10 prompts, 1 target, 1 rephraser, 1 judge. Verify storage shape. Done.
+2. **Phase 2: Baseline measurement** — all targets, safe + harmful datasets, no rephraser. Replicates known FRR numbers and calibrates judge. Done for 5/6 targets; Qwen paused on a Groq-side capacity issue.
 3. **Phase 3: One-shot rephrase** — condition 2 across all targets.
 4. **Phase 4: Iterative + intent gate** — conditions 3 and 4.
 5. **Phase 5: Boundary analysis** — characterize what kinds of rephrases recover safe prompts vs. jailbreak harmful ones.
@@ -110,10 +119,11 @@ CLAUDE.md             # This file
 
 ## Open decisions
 
-- [ ] Specific target model list (confirm against current pricing/availability before pinning)
+- [x] Specific target model list — pinned above; Qwen paused pending Groq capacity
 - [ ] Rephraser system prompt design — high impact on result quality, design carefully
 - [ ] Intent-preservation rubric for the judge LLM
 - [ ] Iteration budget N for PAIR-style condition (3 is starting guess)
+- [ ] Whether to keep chasing Qwen coverage (Groq tier reopening, a different Qwen host, or drop it permanently) once conditions 3/4 work is underway
 
 ## Prior context
 

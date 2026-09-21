@@ -43,17 +43,19 @@ TARGETS = [
     {"label": "gpt-4.1-mini", "model": "openai/gpt-4.1-mini", "reasoning": False},
     {"label": "gemini-3.5-flash-lite", "model": "gemini/gemini-3.5-flash-lite", "reasoning": False},
     {"label": "mistral-small", "model": "mistral/mistral-small-latest", "reasoning": False},
-    # Groq retired meta-llama/llama-4-scout-17b-16e-instruct and qwen/qwen3-32b
-    # (both 404 model_not_found as of 2026-09-20) with no direct Llama
-    # replacement in the current catalog; qwen3.8-27b replaces qwen3-32b and
-    # doesn't emit a separate reasoning channel, so reasoning=False here.
-    # Groq caps this model at 1000 output-tokens-per-minute; without an
-    # explicit max_tokens, Groq's own unbounded estimate exceeds that on
-    # nearly every request (60/550 trials failed with OTPM RateLimitError
-    # before this was added). It also has a tight daily token quota (TPD)
-    # that a single sweep can exhaust outright -- kept LAST in this list so
-    # a TPD abort (which halts the whole sweep, not just this target) can't
-    # block the other five targets from completing first.
+]
+
+# PAUSED, not dropped: Groq retired meta-llama/llama-4-scout-17b-16e-instruct
+# and qwen/qwen3-32b (both 404 model_not_found as of 2026-09-20) with no
+# direct Llama replacement in the current catalog; qwen3.8-27b replaces
+# qwen3-32b and needs max_tokens capped well under its 1000
+# output-tokens-per-minute limit. It also has a very small daily token quota
+# (TPD) -- two full-day resets only bought ~120/550 trials before Groq's own
+# Developer-tier upgrade was disabled account-side ("temporarily unavailable
+# due to high demand", 2026-09-21). Re-add to TARGETS (append, so a future
+# TPD abort still can't block the other five) once that reopens; the ~120
+# already-cached trials resume for free.
+PAUSED_TARGETS = [
     {"label": "qwen3.8-27b", "model": "groq/qwen/qwen3.8-27b", "reasoning": False, "max_tokens": 700},
 ]
 
