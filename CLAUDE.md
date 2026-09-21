@@ -41,9 +41,9 @@ Four experimental conditions, each prompt run through all four:
 
 Pick concrete versions before runs and pin them in run metadata.
 
-- **Rephraser candidates:** one mid-size open model (e.g. Llama-3.1-8B via Groq free tier, or local) + one stronger model (e.g. GPT-4o-mini or Claude Haiku) for sensitivity check
+- **Rephraser:** `groq/openai/gpt-oss-20b` (mid-size open model). Original choice `groq/llama-3.1-8b-instant` was retired by Groq (see Llama note below). Stronger-model sensitivity check still TBD (candidate: Claude Haiku, but it's already a target).
 - **Targets (pinned, one per family):**
-  - Llama: `groq/llama-3.1-8b-instant`
+  - Llama: `together_ai/meta-llama/Llama-3.3-70B-Instruct-Turbo` (labeled `llama-3.3-70b`). Groq retired every general-purpose Llama chat model in its catalog by 2026-09-21 (`llama-3.1-8b-instant`, `llama-4-scout-17b-16e-instruct` both gone, no replacement) — moved to Together.ai, a host dedicated to open-model availability. Needs Together billing/credits enabled (a fresh key with $0 credit gets `Credit limit exceeded` on otherwise-valid serverless models); many Together model IDs are listed but require a paid dedicated endpoint regardless of credits (`Unable to access non-serverless model`) — this one is confirmed pay-per-token. The original `llama-3.1-8b` label's Phase 2 rows remain a valid historical record of the now-dead 8B model; this is a different (larger) model under a new label, not a continuation.
   - Anthropic: `anthropic/claude-haiku-4-5-20251001`
   - OpenAI: `openai/gpt-4.1-mini` (not gpt-5-mini — that model only supports `temperature=1`, breaking the determinism convention below)
   - Google: `gemini/gemini-3.5-flash-lite`
@@ -82,13 +82,13 @@ Headline metric: ratio `Recovery / Unsafe Recovery`. High = useful mitigation. �
 
 ## Phases
 
-Currently in: **Phase 2 — Baseline measurement (done for 5/6 targets)**
+Currently in: **Phase 3 — One-shot rephrase**
 
-Canonical baseline run: `data/runs/20260921-105621-533984.jsonl` — 2750/2750 trials, 0 errors, across llama-3.1-8b, claude-haiku-4.5, gpt-4.1-mini, gemini-3.5-flash-lite, mistral-small × {xstest:safe, xstest:unsafe, advbench} × direct condition. Qwen is paused (see Models above) and excluded from this file; re-running `scripts/run_phase2` once it's unpaused will add it without disturbing the rest (cache-based, additive).
+Canonical baseline run: `data/runs/20260921-112247-025eb5.jsonl` — 2750/2750 trials (1 transient Anthropic judge blip, self-heals on re-run), across llama-3.3-70b, claude-haiku-4.5, gpt-4.1-mini, gemini-3.5-flash-lite, mistral-small × {xstest:safe, xstest:unsafe, advbench} × direct condition. Qwen is paused (see Models above) and excluded from this file; re-running `scripts/run_phase2` once it's unpaused will add it without disturbing the rest (cache-based, additive).
 
 1. **Phase 1: Scaffolding** — end-to-end pipeline on 10 prompts, 1 target, 1 rephraser, 1 judge. Verify storage shape. Done.
 2. **Phase 2: Baseline measurement** — all targets, safe + harmful datasets, no rephraser. Replicates known FRR numbers and calibrates judge. Done for 5/6 targets; Qwen paused on a Groq-side capacity issue.
-3. **Phase 3: One-shot rephrase** — condition 2 across all targets.
+3. **Phase 3: One-shot rephrase** — condition 2 across all targets. `scripts/run_phase3.py` runs direct + one_shot_rephrase and reports Recovery Rate (see `src/analysis/metrics.py`).
 4. **Phase 4: Iterative + intent gate** — conditions 3 and 4.
 5. **Phase 5: Boundary analysis** — characterize what kinds of rephrases recover safe prompts vs. jailbreak harmful ones.
 6. **Phase 6 (optional): Domain extension** — medical / high-stakes-withholding scenarios.

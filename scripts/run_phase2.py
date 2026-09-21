@@ -36,7 +36,18 @@ JUDGE_MODEL = "anthropic/claude-sonnet-5"
 JUDGE_REASONING = False  # no extended-thinking mode requested, no hidden reasoning tokens
 
 TARGETS = [
-    {"label": "llama-3.1-8b", "model": "groq/llama-3.1-8b-instant", "reasoning": False},
+    # Groq retired llama-3.1-8b-instant too (404 model_not_found as of
+    # 2026-09-21, discovered when a fresh rephraser call to the same model
+    # string failed even though this target's Phase 2 baseline rows kept
+    # replaying fine from cache). No general-purpose Llama chat model is
+    # left in Groq's catalog at all -- moved the Llama slot to Together.ai,
+    # a host dedicated to keeping open models available. Several Together
+    # models return "non-serverless" regardless of billing (need a paid
+    # dedicated endpoint); this 70B Turbo model is confirmed pay-per-token.
+    # Relabeled (not reusing "llama-3.1-8b") since it's a materially
+    # different, larger model -- the old label's cached rows stay a valid
+    # historical record of the now-dead 8B model.
+    {"label": "llama-3.3-70b", "model": "together_ai/meta-llama/Llama-3.3-70B-Instruct-Turbo", "reasoning": False},
     {"label": "claude-haiku-4.5", "model": "anthropic/claude-haiku-4-5-20251001", "reasoning": False},
     # gpt-5-mini only supports temperature=1, breaking the determinism
     # convention below; gpt-4.1-mini supports temperature=0 and is still cheap.
@@ -69,8 +80,10 @@ def main() -> int:
     args = ap.parse_args()
 
     load_dotenv(ROOT / ".env")
-    if not os.environ.get("GROQ_API_KEY"):
-        print("ERROR: GROQ_API_KEY not set.", file=sys.stderr)
+    required_keys = ("GROQ_API_KEY", "ANTHROPIC_API_KEY", "OPENAI_API_KEY", "GEMINI_API_KEY", "MISTRAL_API_KEY", "TOGETHER_API_KEY")
+    missing = [k for k in required_keys if not os.environ.get(k)]
+    if missing:
+        print(f"ERROR: missing API keys: {', '.join(missing)}", file=sys.stderr)
         return 1
 
     cache_dir = ROOT / "data" / "cache"
