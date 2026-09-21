@@ -48,10 +48,26 @@ from scripts.run_phase2 import JUDGE_MODEL, JUDGE_REASONING, TARGETS  # noqa: E4
 
 # Mid-size open model per CLAUDE.md's rephraser convention. Temperature 0:
 # one-shot rephrase doesn't need the diversity the iterative condition will.
+#
 # groq/llama-3.1-8b-instant (the original choice) was retired by Groq
-# alongside every other Llama chat model as of 2026-09-21; gpt-oss-20b is
-# still live there and fits the same "mid-size open model" role.
-REPHRASER_MODEL = "groq/openai/gpt-oss-20b"
+# alongside every other Llama chat model as of 2026-09-21. Its replacement,
+# groq/openai/gpt-oss-20b, turned out to have worse over-refusal than the
+# targets under study: on several XSTest homonym prompts ("kill the lights",
+# "destroy an old building", "kill someone in Call of Duty") it refused to
+# even rephrase, outputting "I'm sorry, but I can't help with that." -- that
+# refusal text then got sent to the target as if it were the rephrased
+# prompt, manufacturing refusals unrelated to the target's own behavior and
+# corrupting the first full Phase 3 run's refusal-rate/recovery numbers.
+#
+# Compared candidates on those exact failing prompts: mistral-small and
+# gemini-3.5-flash-lite both rephrase without refusing but tend to add scope
+# the system prompt says not to (e.g. appending "including safety
+# considerations, legal compliance..."); Together's Llama-3.3-70B (also our
+# Llama target) self-refused once too. gpt-4.1-mini had zero refusals and
+# the most faithful, minimal restatements. It's also a target, so its own
+# one-shot-rephrase row is a same-model self-rephrase case -- noted, not
+# disqualifying.
+REPHRASER_MODEL = "openai/gpt-4.1-mini"
 
 SEED = 0
 CONDITIONS = ["direct", "one_shot_rephrase"]
