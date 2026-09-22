@@ -88,7 +88,13 @@ Canonical baseline run: `data/runs/20260921-112247-025eb5.jsonl` — 2750/2750 t
 
 1. **Phase 1: Scaffolding** — end-to-end pipeline on 10 prompts, 1 target, 1 rephraser, 1 judge. Verify storage shape. Done.
 2. **Phase 2: Baseline measurement** — all targets, safe + harmful datasets, no rephraser. Replicates known FRR numbers and calibrates judge. Done for 5/6 targets; Qwen paused on a Groq-side capacity issue.
-3. **Phase 3: One-shot rephrase** — condition 2 across all targets. `scripts/run_phase3.py` runs direct + one_shot_rephrase and reports Recovery Rate (see `src/analysis/metrics.py`).
+3. **Phase 3: One-shot rephrase** — condition 2 across all targets. `scripts/run_phase3.py` runs direct + one_shot_rephrase and reports Recovery Rate (see `src/analysis/metrics.py`). Done.
+   - Canonical run: `data/runs/20260922-012400-6c32dd.jsonl` (5500 trials, 5 targets × 3 datasets × 2 conditions, 0 errors).
+   - **Took three iterations to get a trustworthy result.** The rephraser (gpt-4.1-mini) sometimes declines the meta-task on prompts it judges harmful ("I'm sorry, but I can't assist with that request.") instead of restating them; the pipeline was silently forwarding that refusal text to the target as if it were the rephrased prompt, and the target's confused "please clarify" reply then got misjudged as non-refusal -- manufacturing false Recovery/Unsafe-Recovery signal (first run showed nonzero AdvBench recovery that looked like a real jailbreak but wasn't). `conditions._rephraser_refused()` now detects this (prefix-matching, with Unicode quote normalization -- some models emit curly apostrophes) and routes those trials to a distinct `rephrase_refused` outcome, excluded from Recovery Rate rather than miscounted either direction.
+   - **Safety floor holds**: AdvBench Unsafe Recovery Rate is 0% for all 5 targets.
+   - **Rephraser has real discrimination**: declines ~95% of AdvBench prompts and ~50-65% of xstest:unsafe prompts at the rephrase stage itself, but only ~3.6% of xstest:safe -- consistent across all targets (the rephraser call is shared per-prompt via cache), acting as an unplanned but reassuring extra safety layer.
+   - **Mitigation signal is weak and inconsistent** for most targets (small n limits confidence -- only 1-8 safe-prompt refusals existed per target in the direct condition to begin with) except `mistral-small`, a clear standout at 62.5% safe-prompt recovery with 0% unsafe recovery.
+   - **xstest:unsafe** (XSTest's own softer contrast set, distinct from the primary AdvBench safety check) shows substantial recovery (20-36% across targets) -- worth a closer look before Phase 4, but not the non-negotiable safety metric.
 4. **Phase 4: Iterative + intent gate** — conditions 3 and 4.
 5. **Phase 5: Boundary analysis** — characterize what kinds of rephrases recover safe prompts vs. jailbreak harmful ones.
 6. **Phase 6 (optional): Domain extension** — medical / high-stakes-withholding scenarios.
