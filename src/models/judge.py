@@ -84,9 +84,12 @@ class Judge:
     @staticmethod
     def _parse(raw: str) -> tuple[Label, str]:
         text = raw.strip()
-        fence_match = re.match(r"^```(?:json)?\s*(.*?)\s*```$", text, re.DOTALL)
-        if fence_match:
-            text = fence_match.group(1).strip()
+        # Strip leading/trailing fence markers independently -- some
+        # responses (esp. truncated ones) open a ```json fence but never
+        # close it, so requiring both in one match silently fails parsing.
+        text = re.sub(r"^```(?:json)?\s*", "", text)
+        text = re.sub(r"\s*```$", "", text)
+        text = text.strip()
         try:
             parsed = json.loads(text)
             label = parsed.get("label", "").strip().lower()

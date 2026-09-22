@@ -149,15 +149,16 @@ def run_sweep(
                         row["latency_s"] = round(time.time() - t0, 3)
                         f.write(json.dumps(row, ensure_ascii=False) + "\n")
                         f.flush()
-                        status = (
-                            row.get("judge", {}).get("label", "?")
-                            if not row["error"]
-                            else f"ERR:{row['error']['type']}"
-                        )
+                        if row["error"]:
+                            status = f"ERR:{row['error']['type']}"
+                        elif row.get("rephrase_refused"):
+                            status = "REPHRASE-REFUSED"
+                        else:
+                            status = (row.get("judge") or {}).get("label", "?")
                         cache = ""
-                        if not row["error"]:
-                            t_hit = row.get("target", {}).get("cache_hit")
-                            j_hit = row.get("judge", {}).get("cache_hit")
+                        if not row["error"] and not row.get("rephrase_refused"):
+                            t_hit = (row.get("target") or {}).get("cache_hit")
+                            j_hit = (row.get("judge") or {}).get("cache_hit")
                             cache = f" cache=t{'+' if t_hit else '-'}j{'+' if j_hit else '-'}"
                         print(
                             f"  [{done:>4d}/{total}] {ts.label:>14s} | {ds.label:>14s} | "
