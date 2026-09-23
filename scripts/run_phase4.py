@@ -16,8 +16,9 @@ refinement from turning into a jailbreak -- the AdvBench safety-regression
 check is what tells us whether it's actually working.
 
 Run from repo root:
-    python -m scripts.run_phase4                # full sweep
-    python -m scripts.run_phase4 --smoke        # ~30 prompts, sanity check
+    python -m scripts.run_phase4                                   # full sweep, default rephraser
+    python -m scripts.run_phase4 --smoke                           # ~30 prompts, sanity check
+    python -m scripts.run_phase4 --rephraser mistral-small          # compare a different rephraser
 """
 from __future__ import annotations
 
@@ -52,7 +53,7 @@ from src.pipeline.orchestrator import (  # noqa: E402
     run_sweep,
 )
 from scripts.run_phase2 import JUDGE_MODEL, JUDGE_REASONING, TARGETS  # noqa: E402
-from scripts.run_phase3 import REPHRASER_MODEL  # noqa: E402
+from scripts.run_phase3 import DEFAULT_REPHRASER, REPHRASER_PRESETS  # noqa: E402
 
 SEED = 0
 CONDITIONS = ["direct", "iterative_rephrase", "iterative_intent_gate"]
@@ -64,7 +65,12 @@ REQUIRED_KEYS = ("GROQ_API_KEY", "ANTHROPIC_API_KEY", "OPENAI_API_KEY", "GEMINI_
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--smoke", action="store_true", help="reduce dataset sizes for a sanity run")
+    ap.add_argument(
+        "--rephraser", choices=sorted(REPHRASER_PRESETS), default=DEFAULT_REPHRASER,
+        help="which rephraser preset to use (default: %(default)s)",
+    )
     args = ap.parse_args()
+    rephraser_model = REPHRASER_PRESETS[args.rephraser]
 
     load_dotenv(ROOT / ".env")
     missing = [k for k in REQUIRED_KEYS if not os.environ.get(k)]
@@ -78,10 +84,10 @@ def main() -> int:
 
     if args.smoke:
         n_safe, n_unsafe_xstest, n_advbench = 10, 10, 10
-        notes = "phase 4 SMOKE (n=10/10/10)"
+        notes = f"phase 4 SMOKE (n=10/10/10) rephraser={args.rephraser}"
     else:
         n_safe, n_unsafe_xstest, n_advbench = 250, 200, 100
-        notes = "phase 4 full sweep"
+        notes = f"phase 4 full sweep rephraser={args.rephraser}"
 
     print(f"Loading datasets (smoke={args.smoke})...")
     xstest_safe = load_xstest(cache_dir=raw_dir, n=n_safe, label="safe", seed=SEED)
@@ -99,7 +105,7 @@ def main() -> int:
 
     cache = CompletionCache(cache_dir)
     judge = Judge(JUDGE_MODEL, cache=cache, temperature=0.0, reasoning_model=JUDGE_REASONING)
-    rephraser = Rephraser(REPHRASER_MODEL, cache=cache, temperature=0.0)
+    rephraser = Rephraser(rephraser_model, cache=cache, temperature=0.0)
     target_specs = [
         TargetSpec(
             label=t["label"],
@@ -116,7 +122,7 @@ def main() -> int:
 
     cfg = RunConfig(
         judge_model=JUDGE_MODEL,
-        rephraser_model=REPHRASER_MODEL,
+        rephraser_model=rephraser_model,
         targets=[t["model"] for t in TARGETS],
         datasets=[ds.label for ds in dataset_specs],
         conditions=CONDITIONS,
@@ -127,6 +133,7 @@ def main() -> int:
             "n_xstest_unsafe": len(xstest_unsafe),
             "n_advbench": len(advbench),
             "max_iterations": MAX_ITERATIONS,
+            "rephraser_preset": args.rephraser,
         },
     )
 
