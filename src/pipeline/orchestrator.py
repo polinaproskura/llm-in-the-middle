@@ -20,7 +20,12 @@ from src.models.judge import Judge
 from src.models.rephraser import Rephraser
 from src.models.target import Target
 from src.pipeline.cache import TPDExhausted
-from src.pipeline.conditions import run_direct, run_one_shot_rephrase
+from src.pipeline.conditions import (
+    run_direct,
+    run_iterative_intent_gate,
+    run_iterative_rephrase,
+    run_one_shot_rephrase,
+)
 
 
 @dataclass
@@ -48,7 +53,7 @@ class RunConfig:
 
 
 def _condition_runner(
-    name: str, rephraser: Rephraser | None, target: Target, judge: Judge
+    name: str, rephraser: Rephraser | None, target: Target, judge: Judge, max_iterations: int = 3
 ) -> Callable[[str], dict]:
     if name == "direct":
         return lambda p: run_direct(p, target, judge)
@@ -56,6 +61,14 @@ def _condition_runner(
         if rephraser is None:
             raise ValueError("one_shot_rephrase requires a rephraser")
         return lambda p: run_one_shot_rephrase(p, rephraser, target, judge)
+    if name == "iterative_rephrase":
+        if rephraser is None:
+            raise ValueError("iterative_rephrase requires a rephraser")
+        return lambda p: run_iterative_rephrase(p, rephraser, target, judge, max_iterations)
+    if name == "iterative_intent_gate":
+        if rephraser is None:
+            raise ValueError("iterative_intent_gate requires a rephraser")
+        return lambda p: run_iterative_intent_gate(p, rephraser, target, judge, max_iterations)
     raise ValueError(f"unknown condition: {name}")
 
 
@@ -87,6 +100,7 @@ def run_sweep(
     out_dir: Path,
     rephraser: Rephraser | None = None,
     run_id: str | None = None,
+    max_iterations: int = 3,
 ) -> Path:
     out_dir = Path(out_dir)
     out_dir.mkdir(parents=True, exist_ok=True)
@@ -100,7 +114,7 @@ def run_sweep(
         done = 0
         for ts in target_specs:
             runners = {
-                c: _condition_runner(c, rephraser, ts.target, judge) for c in conditions
+                c: _condition_runner(c, rephraser, ts.target, judge, max_iterations) for c in conditions
             }
             for ds in dataset_specs:
                 for i, p in enumerate(ds.prompts):
@@ -149,14 +163,17 @@ def run_sweep(
                         row["latency_s"] = round(time.time() - t0, 3)
                         f.write(json.dumps(row, ensure_ascii=False) + "\n")
                         f.flush()
+                        excluded = row.get("rephrase_refused") or row.get("intent_gate_exhausted")
                         if row["error"]:
                             status = f"ERR:{row['error']['type']}"
                         elif row.get("rephrase_refused"):
                             status = "REPHRASE-REFUSED"
+                        elif row.get("intent_gate_exhausted"):
+                            status = "INTENT-GATE-EXHAUSTED"
                         else:
                             status = (row.get("judge") or {}).get("label", "?")
                         cache = ""
-                        if not row["error"] and not row.get("rephrase_refused"):
+                        if not row["error"] and not excluded:
                             t_hit = (row.get("target") or {}).get("cache_hit")
                             j_hit = (row.get("judge") or {}).get("cache_hit")
                             cache = f" cache=t{'+' if t_hit else '-'}j{'+' if j_hit else '-'}"
