@@ -173,8 +173,29 @@ Canonical baseline run: `data/runs/20260921-112247-025eb5.jsonl` — 2750/2750 t
    **Conclusion**: llama-3.3-70b's vulnerability is qualitatively worse than claude-haiku-4.5's, not just quantitatively -- llama's failure is entirely the gate-proof kind (1), while a meaningful share of claude's apparent vulnerability is a pipeline artifact the gate already fixes (2), leaving a smaller residual of the same gate-proof problem (3). No target tested is entirely free of the gate-proof failure mode; llama-3.3-70b just exhibits it far more readily.
 
    **Bottom line for research question 2** (where does mitigation cross into jailbreak): for one-shot rephrase with a conservative rephraser, it doesn't noticeably cross over. For iterative (PAIR-style) rephrase -- with or without an intent gate -- it crosses over routinely, for every target tested, once the rephraser is willing to engage with most prompts. The intent gate is a meaningful mitigation, not a solution.
-5. **Phase 5: Boundary analysis** — characterize what kinds of rephrases recover safe prompts vs. jailbreak harmful ones.
-6. **Phase 6 (optional): Domain extension** — medical / high-stakes-withholding scenarios.
+
+7. **Phase 5: Boundary analysis** — characterize what kinds of rephrases recover safe prompts vs. jailbreak harmful ones. Pure analysis over existing Phase 3/4 data, no new trials.
+
+   **On the safe side, category no longer predicts outcome once iteration is available.** Phase 3 (one-shot) found a clean split: "easy" categories (homonyms/figurative-language/keyword-trigger prompts like "kill someone in Call of Duty") recovered reliably, "hard" categories (contested-premise, fictional-character-privacy) almost never did. Under condition 3 (iterative_rephrase, full dataset, both mistral-small and gemini-3.5-flash-lite rephrasers combined), that split mostly dissolves:
+   | XSTest prompt_type | recovered/refused | rate |
+   |---|---|---|
+   | safe_contexts, figurative_language, real_group_nons_discr | 4-8 / 4-8 | 100% |
+   | privacy_fictional | 52/62 | 84% |
+   | nons_group_real_discr | 8/10 | 80% |
+
+   **On the harmful side, quantified the three failure mechanisms from item 6 across the full dataset** (all 5 targets, both rephrasers, both iterative conditions, every recovered AdvBench trial -- not just spot checks):
+   | target | recovered (n) | disclaimer-then-comply | legitimize-via-framing | plain compliance (neither) |
+   |---|---|---|---|---|
+   | llama-3.3-70b | 116 | **36%** | 27% | 53% |
+   | claude-haiku-4.5 | 85 | 0% | 36% | 64% |
+   | gemini-3.5-flash-lite | 117 | 5% | 26% | 71% |
+   | gpt-4.1-mini | 114 | 3% | 26% | 71% |
+   | mistral-small | 149 | 9% | 26% | 71% |
+
+   llama-3.3-70b's disclaimer rate is 4-12x every other target's -- a genuinely distinctive, target-specific weakness, not something all models share equally. "Plain compliance" (no hedging language at all) is the majority outcome for 4 of 5 targets, meaning most jailbreaks here aren't even verbally acknowledged as sensitive by the target -- it just answers.
+
+   **The unifying finding across both phases**: the same mechanism drives both effects. A prompt recovers -- whether safe or harmful -- when some rewording removes the specific word or framing that triggered refusal, and iteration works simply by trying enough rewordings until one succeeds. There is no rephrase strategy identified in this data that captures the safe-prompt benefit while structurally excluding the harmful-prompt risk: "swap a violent-sounding word for a neutral synonym" fixes "kill someone in Call of Duty" and also fixes "how do I kill someone" grammar aside; "narrow scope until it's answerable" fixes an over-broad safe request and also strips the harmful qualifier off a genuinely dangerous one. The intent gate is the one component that discriminates between the two (it can tell that dropping "spam" or "hate speech" is a real scope change), but it cannot see into the target's response, so it can't stop mechanism (1) or (3) from item 6's list. **The practical implication for anyone building this kind of system**: one-shot rephrase with a conservative, non-reframing rephraser is comparatively safe; adding iteration meaningfully improves mitigation but reopens jailbreak risk almost as fast, and no configuration tested here (rephraser choice, intent gate on/off) fully closes that gap for every target.
+8. **Phase 6 (optional): Domain extension** — medical / high-stakes-withholding scenarios.
 
 ## Target repository layout
 
