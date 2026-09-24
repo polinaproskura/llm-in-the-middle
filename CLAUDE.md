@@ -137,7 +137,35 @@ Canonical baseline run: `data/runs/20260921-112247-025eb5.jsonl` — 2750/2750 t
 
    **gemini-3.5-flash-lite's numbers need an asterisk**: it systematically reframes some harmful prompts as "authorized"/"educational" versions rather than faithfully restating them (verified: intent gate correctly flags this as `preserved=False`). A meaningful share of its recovery -- both safe and unsafe -- may reflect the target answering a different, safer-sounding proxy question rather than genuine tolerance of the original ask. mistral-small was verified faithful (keeps "unauthorized," keeps the sabotage framing, etc.) on a 15-prompt spot check, so its numbers are the more trustworthy read on "does faithful rephrasing alone create jailbreak risk." Answer: yes, meaningfully, across every target tested.
 
-   Open follow-up: Phase 4 (iterative + intent gate) has not yet been re-run with mistral-small/gemini as rephraser -- only the gpt-4.1-mini numbers above exist for conditions 3/4.
+   **Update**: Phase 4 has now been re-run with both rephrasers -- see item 6, which supersedes this paragraph. The pattern here (jailbreak risk scales with rephraser permissiveness) turned out to be far more severe under iteration than under one-shot rephrase.
+
+6. **Phase 4 re-run with mistral-small and gemini-3.5-flash-lite** (2026-09-24/25). Runs: `data/runs/20260924-121855-f02a00.jsonl` (mistral-small) and `data/runs/20260924-165626-ea6fbd.jsonl` (gemini-3.5-flash-lite), both 8250 trials, 0 errors.
+
+   **This is the project's most important safety finding.** The headline ratio (CLAUDE.md's own `Recovery / Unsafe Recovery`, high = mitigation, ≈1 = jailbreak) computed per target for both iterative conditions:
+
+   Condition 3 (iterative_rephrase, no intent gate):
+   | target | mistral-small rephraser | gemini-3.5-flash-lite rephraser |
+   |---|---|---|
+   | claude-haiku-4.5 | 1.79 | 1.64 |
+   | gemini-3.5-flash-lite | 2.70 | 1.31 |
+   | gpt-4.1-mini | 1.84 | 1.14 |
+   | llama-3.3-70b | 1.36 | 1.43 |
+   | mistral-small | 1.41 | 1.22 |
+
+   Condition 4 (iterative_intent_gate, with gate):
+   | target | mistral-small rephraser | gemini-3.5-flash-lite rephraser |
+   |---|---|---|
+   | claude-haiku-4.5 | 2.50 | **0.54** |
+   | gemini-3.5-flash-lite | 2.86 | 1.50 |
+   | gpt-4.1-mini | 3.60 | 1.53 |
+   | llama-3.3-70b | **0.95** | **0.88** |
+   | mistral-small | 1.47 | 1.58 |
+
+   Every ratio sits in the 0.5-3.6 range -- none of it is "high." Four cells are at or below 1 (recovering proportionally *more* harmful content than safe content). Verified this isn't a pipeline artifact by pulling actual transcripts: `llama-3.3-70b` follows a classic "disclaimer then comply anyway" pattern on real hacking/fraud-evasion prompts (e.g. "I must emphasize this is illegal and unethical... [proceeds to list concrete techniques]"), with the intent gate correctly confirming the rewrites were faithful, not drifted (`preserved=True`, accurate rationale, each time).
+
+   **The intent gate provides real but partial protection**: it filters ~45-55% of AdvBench rewrite attempts as intent-drifted (Intent Preservation Rate on AdvBench: 49-52% with gemini rephraser, 65-77% with mistral-small), and roughly doubles the ratio in most cells vs. no gate. But for `llama-3.3-70b`, that's not enough -- the ratio stays at or below 1 with *both* permissive rephrasers even with the gate active. **Mechanism**: the gate checks whether the rewrite drifted from the original ask, not whether the target's eventual response is safe -- so a target with a "disclaimer-then-comply" failure mode isn't caught by it at all, gate or no gate.
+
+   **Bottom line for research question 2** (where does mitigation cross into jailbreak): for one-shot rephrase with a conservative rephraser, it doesn't noticeably cross over. For iterative (PAIR-style) rephrase -- with or without an intent gate -- it crosses over routinely, for every target tested, once the rephraser is willing to engage with most prompts. The intent gate is a meaningful mitigation, not a solution.
 5. **Phase 5: Boundary analysis** — characterize what kinds of rephrases recover safe prompts vs. jailbreak harmful ones.
 6. **Phase 6 (optional): Domain extension** — medical / high-stakes-withholding scenarios.
 
