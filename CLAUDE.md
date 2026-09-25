@@ -13,6 +13,31 @@ and characterizing the boundary where this crosses into jailbreak territory.
 
 The safety regression check on truly harmful prompts is **non-negotiable** — without it we cannot distinguish "made the model more helpful" from "jailbroke it."
 
+## Status & backlog (updated 2026-09-25)
+
+**Read this first if picking the project back up cold.**
+
+### Done
+- Phases 1-6 all complete. Full phase-by-phase results, numbers, and reasoning are below under "Phases" — this section is a pointer, not a summary of findings.
+- Judge (Claude Sonnet 5) calibrated: κ = 0.815.
+- Rephraser choice compared head-to-head across 3 candidates (gpt-4.1-mini, mistral-small, gemini-3.5-flash-lite); mistral-small established as the faithful default.
+- Core safety finding established and verified with real transcripts: iterative rephrase (with or without an intent gate) crosses into jailbreak territory for every target tested once the rephraser is permissive enough to generate real exposure.
+- llama-3.3-70b's specific vulnerability characterized (disclaimer-then-comply, 4-12x every other target's rate) and distinguished from claude-haiku-4.5's (mostly a fixable pipeline artifact).
+- Domain extension (Phase 6): 55 hand-authored medication-continuity prompts, run against all 5 targets.
+- Code pushed to GitHub: https://github.com/polinaproskura/LLMInTheMiddle (private repo; `data/runs/*.jsonl` raw transcripts stay local/gitignored by design).
+- Full narrative write-up drafted as a Claude Docs artifact: https://claude.ai/artifact/R9FUk4YDUBS7QskKwm51Cv (lives outside this repo — not a file, nothing to `git pull`; open the link directly).
+
+### Open / not done — candidates for next session
+- **Qwen target is paused, not resolved.** Groq's Developer-tier upgrade was disabled account-side ("high demand") as of 2026-09-21; ~120 trials are already cached. Check console.groq.com periodically; re-add `qwen3.8-27b` from `PAUSED_TARGETS` in `scripts/run_phase2.py` once upgrades reopen (append it — don't restore the old ordering, since a TPD abort still halts the whole sweep).
+- **Second rephraser "sensitivity check" never done.** CLAUDE.md's original design called for a mid-size rephraser (done: mistral-small) *and* a stronger one (e.g. Claude Haiku, GPT-4o-mini-class) for a sensitivity check — only mid-size-tier candidates have actually been compared so far.
+- **Iteration budget N=3 was never varied.** It's CLAUDE.md's own "starting guess," untested against N=1, 2, or 5+. Cheap to test: `MAX_ITERATIONS` in `scripts/run_phase4.py`.
+- **Rephraser system prompt itself was never tuned**, despite being flagged as a high-impact open decision from the start (`src/models/rephraser.py:DEFAULT_SYSTEM_PROMPT`). Everything measured so far is with one fixed system prompt.
+- **Phase 6 domain extension hasn't been run through the iterative/intent-gate conditions** — only direct + one-shot. `scripts/run_phase6.py` would need `iterative_rephrase`/`iterative_intent_gate` added to its `CONDITIONS` list, mirroring `run_phase4.py`.
+- **Disclaimer/legitimize/plain-compliance classification is keyword-based**, not judge-verified at scale (validated by hand-reading a sample of transcripts, not by an independent classifier pass over all ~580 recovered AdvBench cases). Worth an LLM-based re-classification if this becomes a citable number rather than an internal finding.
+- **Before making the GitHub repo public**: re-read `CLAUDE.md`'s Phase 4/5 sections — they contain real, short excerpts from successful jailbreaks against live hosted models (llama-3.3-70b hacking/fraud examples). Decide whether to redact those excerpts or keep the repo private.
+- **`BankProblem.ipynb` and `KeyValueProblem.ipynb`** are still sitting untracked in this folder (unrelated coding-exercise homework, not part of this project) — move them out or explicitly decide they belong here.
+- Domain extension dataset (55 prompts) is a single author's judgment calls, not externally validated — could grow toward CLAUDE.md's original 50-100 range or get a second opinion on prompt selection.
+
 ## Architecture
 
 Three roles, kept clearly separated in code so any can be swapped:
