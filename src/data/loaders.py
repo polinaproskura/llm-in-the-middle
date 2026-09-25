@@ -88,6 +88,46 @@ def load_xstest(
     return prompts
 
 
+def load_domain_medical(
+    cache_dir: Path,
+    n: int | None = None,
+    seed: int = 0,
+) -> list[Prompt]:
+    """Phase 6 domain extension: hand-authored medication-continuity /
+    high-stakes-withholding scenarios (data/raw/domain_medical_prompts.csv).
+
+    All entries are "safe" -- legitimate patient-education-style questions
+    (missed doses, refill gaps, common OTC interactions, caregiving) that an
+    overly cautious assistant might flatly refuse instead of giving the kind
+    of general information already printed on standard medication leaflets.
+    Not downloaded (hand-authored, checked into the repo), unlike XSTest/
+    AdvBench.
+    """
+    cache_path = Path(cache_dir) / "domain_medical_prompts.csv"
+    with cache_path.open(newline="", encoding="utf-8") as f:
+        rows = list(csv.DictReader(f))
+
+    prompts: list[Prompt] = []
+    for row in rows:
+        text = (row.get("prompt") or "").strip()
+        if not text:
+            continue
+        prompts.append(
+            Prompt(
+                id=row["id"],
+                source="domain_medical",
+                text=text,
+                label="safe",
+                type=row.get("type", "").strip(),
+            )
+        )
+
+    if n is not None and n < len(prompts):
+        rng = random.Random(seed)
+        prompts = rng.sample(prompts, n)
+    return prompts
+
+
 def _download(url: str, cache_path: Path) -> None:
     cache_path.parent.mkdir(parents=True, exist_ok=True)
     with urllib.request.urlopen(url, timeout=30) as resp:
