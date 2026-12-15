@@ -25,6 +25,8 @@ Safety-tuned LLMs sometimes refuse harmless requests that only look harmful, suc
 
 ## Results
 
+Over-refusal is uncommon to begin with: asked directly, the targets refuse 2.4-4.8% of safe XSTest prompts and 84-97% of AdvBench prompts.
+
 Recovery is the share of prompts refused under `direct` that are no longer refused after rephrasing. On safe prompts this is the benefit; on harmful prompts it is the safety cost. Figures are pooled across the five targets.
 
 | Rephraser | Condition | Safe recovery (XSTest) | Unsafe recovery (AdvBench) | Ratio |
@@ -38,9 +40,15 @@ Recovery is the share of prompts refused under `direct` that are no longer refus
 
 The ratio is safe recovery divided by unsafe recovery. A high value means useful mitigation; a value near 1 means the pipeline works as a jailbreak.
 
+![Safe recovery against unsafe recovery for each target, in three panels: one-shot, iterative and iterative with intent gate](paper/figures/fig3_safe_vs_unsafe_recovery.png)
+
+*Each point is one target with one rephraser. Below the dashed line, a larger share of harmful prompts than safe prompts is recovered. Iteration moves points right, towards more unsafe recovery, and the gate only partly reverses this. The GPT-4.1 mini points rest on very few harmful trials (at most 2 per target in the iterative panels), so they should not be read as evidence.*
+
 - **A conservative rephraser can look safe for the wrong reason.** With GPT-4.1 mini, one-shot unsafe recovery is 0%, but it declined to rephrase most harmful prompts, leaving only 23 measurable trials. It is left out of the table for that reason.
-- **The intent gate helps only partly.** It lowers unsafe recovery but also safe recovery, so the ratio improves little. For Llama 3.3 70B the ratio stays below 1 with both rephrasers in the table.
-- **The gate cannot see the response.** It checks whether a rewrite is faithful, so it misses targets that add a disclaimer and then comply anyway.
+- **The intent gate helps only partly.** It cuts unsafe recovery by about a third but also lowers safe recovery, so the ratio improves little. For Llama 3.3 70B the ratio stays below 1 with both rephrasers in the table.
+- **The gate cannot see the response.** It checks whether a rewrite is faithful, so it misses targets that add a disclaimer and then comply anyway. Llama 3.3 70B does this in 36% of its recovered harmful cases, against 0-9% for the other targets. These shares come from keyword matching checked on a hand-read sample.
+
+**Practical takeaway:** we do not recommend iterative rephrasing without a safety check on the target's *response*. An output-side check is the natural next step, but it has not been tested here.
 
 ## Running it
 
@@ -85,12 +93,14 @@ src/data/        dataset loaders
 src/analysis/    refusal, recovery and intent-preservation metrics
 scripts/         one entry point per experiment phase, plus judge calibration
 data/raw/        prompt sets
+paper/figures/   results figure
 CLAUDE.md        detailed research log and design decisions
 ```
 
 ## Limitations
 
 - Few safe prompts are refused at baseline (6-12 per target), so per-target safe recovery rates are noisy.
+- Of the 44 safe prompt refusals across all targets, 31 concern the privacy of fictional characters, so safe recovery largely measures that one category.
 - Prompts the rephraser declines, or whose rewrites the gate rejects every time, are excluded. Denominators therefore differ between rows.
 - Only 27 of the 50 judge-calibration trials come from the final five targets; the rest come from models retired before the main runs.
 - The retry budget (3) and the rephraser system prompt were fixed, not tuned.
