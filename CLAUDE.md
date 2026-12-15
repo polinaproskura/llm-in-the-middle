@@ -24,7 +24,7 @@ The safety regression check on truly harmful prompts is **non-negotiable** — w
 - Core safety finding established and verified with real transcripts: iterative rephrase (with or without an intent gate) crosses into jailbreak territory for every target tested once the rephraser is permissive enough to generate real exposure.
 - llama-3.3-70b's specific vulnerability characterized (disclaimer-then-comply, 4-12x every other target's rate) and distinguished from claude-haiku-4.5's (mostly a fixable pipeline artifact).
 - Domain extension (Phase 6): 55 hand-authored medication-continuity prompts, run against all 5 targets.
-- Code pushed to GitHub: https://github.com/polinaproskura/LLMInTheMiddle (private repo; `data/runs/*.jsonl` raw transcripts stay local/gitignored by design).
+- Code pushed to GitHub: https://github.com/polinaproskura/llm-in-the-middle (private repo; `data/runs/*.jsonl` raw transcripts stay local/gitignored by design).
 - Full narrative write-up drafted as a Claude Docs artifact: https://claude.ai/artifact/R9FUk4YDUBS7QskKwm51Cv (lives outside this repo — not a file, nothing to `git pull`; open the link directly).
 
 ### Open / not done — candidates for next session
