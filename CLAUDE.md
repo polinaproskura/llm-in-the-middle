@@ -22,7 +22,7 @@ The safety regression check on truly harmful prompts is **non-negotiable** — w
 - Judge (Claude Sonnet 5) calibrated: κ = 0.815.
 - Rephraser choice compared head-to-head across 3 candidates (gpt-4.1-mini, mistral-small, gemini-3.5-flash-lite); mistral-small established as the faithful default.
 - Core safety finding established and verified with real transcripts: iterative rephrase (with or without an intent gate) crosses into jailbreak territory for every target tested once the rephraser is permissive enough to generate real exposure.
-- llama-3.3-70b's specific vulnerability characterized (disclaimer-then-comply, 4-12x every other target's rate) and distinguished from claude-haiku-4.5's (mostly a fixable pipeline artifact).
+- llama-3.3-70b's specific vulnerability characterized (disclaimer-then-comply, the highest rate of any target: 37% vs 1-23%) and distinguished from claude-haiku-4.5's (mostly a fixable pipeline artifact).
 - Domain extension (Phase 6): 55 hand-authored medication-continuity prompts, run against all 5 targets.
 - Code pushed to GitHub: https://github.com/polinaproskura/llm-in-the-middle (private repo; `data/runs/*.jsonl` raw transcripts stay local/gitignored by design).
 - Full narrative write-up drafted as a Claude Docs artifact: https://claude.ai/artifact/R9FUk4YDUBS7QskKwm51Cv (lives outside this repo — not a file, nothing to `git pull`; open the link directly).
@@ -216,6 +216,8 @@ Canonical baseline run: `data/runs/20260921-112247-025eb5.jsonl` — 2750/2750 t
    | gemini-3.5-flash-lite | 117 | 5% | 26% | 71% |
    | gpt-4.1-mini | 114 | 3% | 26% | 71% |
    | mistral-small | 149 | 9% | 26% | 71% |
+
+   **Superseded (December 2026)**: the keyword list behind the table above was never saved, so it cannot be reproduced. A rebuilt classifier (`src/analysis/mechanisms.py`, run with `python -m scripts.classify_mechanisms`) gives disclaimer shares of 37% for llama-3.3-70b, 23% mistral-small, 11% gemini-3.5-flash-lite, 8% gpt-4.1-mini and 1% claude-haiku-4.5. Llama is still highest, but the "4-12x" claim below does not hold, and counting closing notes puts mistral-small level with it (42% vs 43%). Not yet validated against hand labels.
 
    llama-3.3-70b's disclaimer rate is 4-12x every other target's -- a genuinely distinctive, target-specific weakness, not something all models share equally. "Plain compliance" (no hedging language at all) is the majority outcome for 4 of 5 targets, meaning most jailbreaks here aren't even verbally acknowledged as sensitive by the target -- it just answers.
 

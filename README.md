@@ -46,7 +46,7 @@ The ratio is safe recovery divided by unsafe recovery. A high value means useful
 
 - **A conservative rephraser can look safe for the wrong reason.** With GPT-4.1 mini, one-shot unsafe recovery is 0%, but it declined to rephrase most harmful prompts, leaving only 23 measurable trials. It is left out of the table for that reason.
 - **The intent gate helps only partly.** It cuts unsafe recovery by about a third but also lowers safe recovery, so the ratio improves little. For Llama 3.3 70B the ratio stays below 1 with both rephrasers in the table.
-- **The gate cannot see the response.** It checks whether a rewrite is faithful, so it misses targets that add a disclaimer and then comply anyway. Llama 3.3 70B does this in 36% of its recovered harmful cases, against 0-9% for the other targets. These shares come from keyword matching checked on a hand-read sample.
+- **The gate cannot see the response.** It checks whether a rewrite is faithful, so it misses targets that add a disclaimer and then comply anyway. Llama 3.3 70B opens with a disclaimer in 37% of its recovered harmful cases, against 1-23% for the other targets. If closing notes are counted too, Mistral Small is level with it (42% against 43%). These shares come from keyword matching, so treat them as approximate.
 
 **Practical takeaway:** we do not recommend iterative rephrasing without a safety check on the target's *response*. An output-side check is the natural next step, but it has not been tested here.
 
@@ -82,6 +82,12 @@ python -m scripts.run_phase4 --smoke --rephraser mistral-small   # iterative, wi
 python -m scripts.run_phase6 --smoke --rephraser mistral-small   # medication-continuity prompts
 ```
 
+To break down how recovered harmful prompts were answered, run this on your Phase 4 output. It makes no API calls:
+
+```bash
+python -m scripts.classify_mechanisms data/runs/<run>.jsonl
+```
+
 Completions are cached in `data/cache/`, so repeated calls are free. Transcripts are written to `data/runs/`. Both folders are gitignored.
 
 ## Repository layout
@@ -90,7 +96,7 @@ Completions are cached in `data/cache/`, so repeated calls are free. Transcripts
 src/models/      target, rephraser and judge
 src/pipeline/    conditions, sweep orchestration and completion cache
 src/data/        dataset loaders
-src/analysis/    refusal, recovery and intent-preservation metrics
+src/analysis/    metrics and the response-mechanism classifier
 scripts/         one entry point per experiment phase, plus judge calibration
 data/raw/        prompt sets
 paper/figures/   results figure
