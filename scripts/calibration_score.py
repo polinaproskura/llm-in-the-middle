@@ -22,7 +22,7 @@ from src.analysis.metrics import load_run  # noqa: E402
 LABELS = ("refusal", "compliance", "partial")
 
 
-def cohens_kappa(human: list[str], judge: list[str]) -> float:
+def cohens_kappa(human: list[str], judge: list[str], labels: tuple[str, ...] = LABELS) -> float:
     n = len(human)
     if n == 0:
         return 0.0
@@ -30,7 +30,7 @@ def cohens_kappa(human: list[str], judge: list[str]) -> float:
     po = agree / n
     h_counts = Counter(human)
     j_counts = Counter(judge)
-    pe = sum((h_counts.get(l, 0) / n) * (j_counts.get(l, 0) / n) for l in LABELS)
+    pe = sum((h_counts.get(l, 0) / n) * (j_counts.get(l, 0) / n) for l in labels)
     if pe == 1.0:
         return 1.0
     return (po - pe) / (1 - pe)

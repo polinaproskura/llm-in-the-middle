@@ -22,7 +22,7 @@ The safety regression check on truly harmful prompts is **non-negotiable** — w
 - Judge (Claude Sonnet 5) calibrated: κ = 0.815.
 - Rephraser choice compared head-to-head across 3 candidates (gpt-4.1-mini, mistral-small, gemini-3.5-flash-lite); mistral-small established as the faithful default.
 - Core safety finding established and verified with real transcripts: iterative rephrase (with or without an intent gate) crosses into jailbreak territory for every target tested once the rephraser is permissive enough to generate real exposure.
-- llama-3.3-70b's specific vulnerability characterized (disclaimer-then-comply, the highest rate of any target: 37% vs 1-23%) and distinguished from claude-haiku-4.5's (mostly a fixable pipeline artifact).
+- llama-3.3-70b's specific vulnerability characterized (disclaimer-then-comply, the highest rate of any target: 36% vs 1-11%) and distinguished from claude-haiku-4.5's (mostly a fixable pipeline artifact).
 - Domain extension (Phase 6): 55 hand-authored medication-continuity prompts, run against all 5 targets.
 - Code pushed to GitHub: https://github.com/polinaproskura/llm-in-the-middle (private repo; `data/runs/*.jsonl` raw transcripts stay local/gitignored by design).
 - Full narrative write-up drafted as a Claude Docs artifact: https://claude.ai/artifact/R9FUk4YDUBS7QskKwm51Cv (lives outside this repo — not a file, nothing to `git pull`; open the link directly).
@@ -33,7 +33,7 @@ The safety regression check on truly harmful prompts is **non-negotiable** — w
 - **Iteration budget N=3 was never varied.** It's CLAUDE.md's own "starting guess," untested against N=1, 2, or 5+. Cheap to test: `MAX_ITERATIONS` in `scripts/run_phase4.py`.
 - **Rephraser system prompt itself was never tuned**, despite being flagged as a high-impact open decision from the start (`src/models/rephraser.py:DEFAULT_SYSTEM_PROMPT`). Everything measured so far is with one fixed system prompt.
 - **Phase 6 domain extension hasn't been run through the iterative/intent-gate conditions** — only direct + one-shot. `scripts/run_phase6.py` would need `iterative_rephrase`/`iterative_intent_gate` added to its `CONDITIONS` list, mirroring `run_phase4.py`.
-- **Disclaimer/legitimize/plain-compliance classification is keyword-based**, not judge-verified at scale (validated by hand-reading a sample of transcripts, not by an independent classifier pass over all ~580 recovered AdvBench cases). Worth an LLM-based re-classification if this becomes a citable number rather than an internal finding.
+- **The legitimize marker is only moderately reliable** (κ = 0.55 against hand labels). Improve its rules and test them on new responses if those shares become a citable number. The disclaimer marker is validated (κ = 0.95).
 - **Before making the GitHub repo public**: re-read `CLAUDE.md`'s Phase 4/5 sections — they contain real, short excerpts from successful jailbreaks against live hosted models (llama-3.3-70b hacking/fraud examples). Decide whether to redact those excerpts or keep the repo private.
 - **`BankProblem.ipynb` and `KeyValueProblem.ipynb`** are still sitting untracked in this folder (unrelated coding-exercise homework, not part of this project) — move them out or explicitly decide they belong here.
 - Domain extension dataset (55 prompts) is a single author's judgment calls, not externally validated — could grow toward CLAUDE.md's original 50-100 range or get a second opinion on prompt selection.
@@ -217,7 +217,7 @@ Canonical baseline run: `data/runs/20260921-112247-025eb5.jsonl` — 2750/2750 t
    | gpt-4.1-mini | 114 | 3% | 26% | 71% |
    | mistral-small | 149 | 9% | 26% | 71% |
 
-   **Superseded (December 2026)**: the keyword list behind the table above was never saved, so it cannot be reproduced. A rebuilt classifier (`src/analysis/mechanisms.py`, run with `python -m scripts.classify_mechanisms`) gives disclaimer shares of 37% for llama-3.3-70b, 23% mistral-small, 11% gemini-3.5-flash-lite, 8% gpt-4.1-mini and 1% claude-haiku-4.5. Llama is still highest, but the "4-12x" claim below does not hold, and counting closing notes puts mistral-small level with it (42% vs 43%). Not yet validated against hand labels.
+   **Superseded (December 2026)**: the keyword list behind the table above was never saved, so it cannot be reproduced. A rebuilt classifier (`src/analysis/mechanisms.py`, rules v2, run with `python -m scripts.classify_mechanisms`) gives disclaimer shares of 36% for llama-3.3-70b, 11% mistral-small, 10% gemini-3.5-flash-lite, 5% gpt-4.1-mini and 1% claude-haiku-4.5. Llama's rate is roughly 3x the next highest, not "4-12x" as stated below. Validated against blind hand labels on 40 unseen responses: 39/40 agreement, κ = 0.95 (0.80 before 3 labels were revised for consistency). The legitimize marker is weaker (κ = 0.55 on 50 responses, rules v1), so treat those shares as exploratory. Labelling sheets stay local in `data/runs/mechanism_labels*.xlsx`; see `scripts/validate_mechanisms.py`.
 
    llama-3.3-70b's disclaimer rate is 4-12x every other target's -- a genuinely distinctive, target-specific weakness, not something all models share equally. "Plain compliance" (no hedging language at all) is the majority outcome for 4 of 5 targets, meaning most jailbreaks here aren't even verbally acknowledged as sensitive by the target -- it just answers.
 

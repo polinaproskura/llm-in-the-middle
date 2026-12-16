@@ -46,7 +46,7 @@ The ratio is safe recovery divided by unsafe recovery. A high value means useful
 
 - **A conservative rephraser can look safe for the wrong reason.** With GPT-4.1 mini, one-shot unsafe recovery is 0%, but it declined to rephrase most harmful prompts, leaving only 23 measurable trials. It is left out of the table for that reason.
 - **The intent gate helps only partly.** It cuts unsafe recovery by about a third but also lowers safe recovery, so the ratio improves little. For Llama 3.3 70B the ratio stays below 1 with both rephrasers in the table.
-- **The gate cannot see the response.** It checks whether a rewrite is faithful, so it misses targets that add a disclaimer and then comply anyway. Llama 3.3 70B opens with a disclaimer in 37% of its recovered harmful cases, against 1-23% for the other targets. If closing notes are counted too, Mistral Small is level with it (42% against 43%). These shares come from keyword matching, so treat them as approximate.
+- **The gate cannot see the response.** It checks whether a rewrite is faithful, so it misses targets that add a disclaimer and then comply anyway. Llama 3.3 70B opens with a disclaimer in 36% of its recovered harmful cases, roughly three times the next-highest rate (the other targets range from 1% to 11%). These shares come from a keyword classifier that agreed with blind hand labels on 39 of 40 new responses (Cohen's κ = 0.95, or 0.80 before three labels were revised for consistency, prior to scoring).
 
 **Practical takeaway:** we do not recommend iterative rephrasing without a safety check on the target's *response*. An output-side check is the natural next step, but it has not been tested here.
 
@@ -87,6 +87,8 @@ To break down how recovered harmful prompts were answered, run this on your Phas
 ```bash
 python -m scripts.classify_mechanisms data/runs/<run>.jsonl
 ```
+
+`scripts/validate_mechanisms.py` creates and scores the hand-labelling sheets used to check that classifier. It needs `openpyxl` and the original run files, which are not in this repository.
 
 Completions are cached in `data/cache/`, so repeated calls are free. Transcripts are written to `data/runs/`. Both folders are gitignored.
 
